@@ -2,9 +2,11 @@ from FinMind.data import DataLoader
 from sqlalchemy import create_engine
 import pandas as pd
 import re
+import os
 
-# 1. 設定資料庫連線
-DB_URL = "postgresql://postgres:ashu2000@localhost:5432/Java"
+# 1. 設定資料庫連線（密碼從環境變數讀取，不寫在程式裡）
+# 有設定 DB_URL（雲端資料庫）就用它，沒有就連自己電腦的資料庫
+DB_URL = os.environ.get("DB_URL") or f"postgresql://postgres:{os.environ['DB_PASSWORD']}@localhost:5432/Java"
 engine = create_engine(DB_URL)
 dl = DataLoader()
 
