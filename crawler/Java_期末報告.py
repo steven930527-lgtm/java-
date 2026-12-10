@@ -11,7 +11,7 @@ import sys
 # 結束碼：0 = 全部成功，1 = 有股票更新失敗
 
 # 1. 設定資料庫連線（密碼從環境變數 DB_PASSWORD 讀取，不寫在程式裡）
-DB_URL = os.environ.get("DB_URL") or f"postgresql://postgres:{os.environ['DB_PASSWORD']}@localhost:5432/Java"
+DB_URL = os.environ["DB_URL"]
 engine = create_engine(DB_URL)
 dl = DataLoader()
 
