@@ -1,0 +1,13 @@
+# Java 編譯產物
+target/
+# 密碼與個人設定
+.env
+application-local.properties
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+# 編輯器
+.vscode/
+.idea/

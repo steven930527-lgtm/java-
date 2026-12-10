@@ -1,0 +1,4 @@
+FinMind
+pandas
+SQLAlchemy
+psycopg2-binary

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>個股查詢｜台股投資組合管理系統</title>
+<style>
+:root{--bg:#fff;--panel:#f4f6f8;--ink:#101418;--sub:#4a5563;--line:#e3e7ec;--up:#c4161c;--down:#127a46;--ma:#b06a00}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif}
+header{border-bottom:1px solid var(--line);padding:14px 24px;font-weight:700;font-size:17px}
+main{max-width:1200px;margin:auto;padding:24px}
+h1{font-size:28px;margin:0 0 4px}
+.sub{color:var(--sub);font-size:14px;margin:0}
+form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin:16px 0}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--sub)}
+input{height:44px;font-size:16px;padding:0 12px;border:1px solid var(--line);border-radius:8px;width:180px}
+button{height:44px;padding:0 20px;border:0;border-radius:8px;background:var(--ink);color:#fff;font-size:15px;font-weight:700;cursor:pointer}
+.box{background:var(--panel);border-radius:12px;padding:18px;margin-bottom:16px}
+.msg{padding:12px 16px;border-radius:10px;background:#fdecec;color:#8a1414;margin-bottom:16px}
+.head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px;margin-bottom:8px}
+.price{font-size:40px;font-weight:700}
+.up{color:var(--up)}.down{color:var(--down)}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--sub);margin-left:auto}
+.legend i{display:inline-block;width:10px;height:10px;margin-right:6px}
+.fig{position:relative;height:360px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-weight:500;color:var(--sub);font-size:13px;text-align:right;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+</style>
+</head>
+<body>
+<header>台股投資組合管理系統</header>
+<main>
+<h1>個股查詢</h1>
+<p class="sub">資料來自 PostgreSQL 的 daily_prices，經 Spring Boot API 回傳。</p>
+<form id="f">
+  <label>股票名稱或代碼<input id="stock" value="台積電" required></label>
+  <label>起始日期<input id="from" type="date"></label>
+  <label>結束日期<input id="to" type="date"></label>
+  <button>查詢</button>
+</form>
+<div id="msg"></div>
+<div id="out"></div>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const fmt = x => x.toLocaleString("zh-TW", {maximumFractionDigits: x < 100 ? 2 : 1});
+
+// 預設查最近 3 個月
+const today = new Date();
+$("to").value = today.toISOString().slice(0, 10);
+$("from").value = new Date(today - 90 * 864e5).toISOString().slice(0, 10);
+
+async function query() {
+  $("msg").innerHTML = "";
+  const params = new URLSearchParams({stock: $("stock").value.trim(), from: $("from").value, to: $("to").value});
+  let res;
+  try {
+    res = await fetch("/api/prices?" + params);
+  } catch (e) {
+    $("msg").innerHTML = `<div class="msg">連不到伺服器，請確認 Spring Boot 有在執行。</div>`;
+    return;
+  }
+  const data = await res.json();
+  if (!res.ok) {                       // 後端防呆訊息直接顯示
+    $("out").innerHTML = "";
+    $("msg").innerHTML = `<div class="msg">${data.message}</div>`;
+    return;
+  }
+  render(data);
+}
+
+function render(data) {
+  const p = data.prices, last = p[p.length - 1], prev = p[p.length - 2] || last;
+  const chg = (last.close / prev.close - 1) * 100;
+  const cls = chg > 0 ? "up" : chg < 0 ? "down" : "";
+  $("out").innerHTML = `
+    <div class="box">
+      <div class="head">
+        <strong style="font-size:20px">${data.stockName} ${data.stockId}</strong>
+        <span class="price">${fmt(last.close)}</span>
+        <span class="${cls}">${chg > 0 ? "▲" : chg < 0 ? "▼" : ""} ${Math.abs(chg).toFixed(2)}%</span>
+        <span class="legend"><span><i style="background:var(--up)"></i>收漲</span><span><i style="background:var(--down)"></i>收跌</span><span><i style="background:var(--ma);height:3px"></i>MA5</span></span>
+      </div>
+      <div class="fig"><svg id="k" role="img" aria-label="K 線圖與 5 日均線"></svg></div>
+    </div>
+    <div class="box">
+      <strong>近 5 日行情</strong>
+      <table><thead><tr><th>日期</th><th>開盤</th><th>最高</th><th>最低</th><th>收盤</th><th>MA5</th><th>成交量（張）</th></tr></thead>
+      <tbody>${p.slice(-5).reverse().map(d => `<tr><td>${d.date}</td><td>${fmt(d.open)}</td><td>${fmt(d.high)}</td><td>${fmt(d.low)}</td><td>${fmt(d.close)}</td><td>${d.ma5 == null ? "—" : fmt(d.ma5)}</td><td>${Math.round(d.volume / 1000).toLocaleString()}</td></tr>`).join("")}</tbody></table>
+    </div>`;
+  kline($("k"), p);
+}
+
+// 畫 K 線圖：台股慣例紅漲綠跌，橘線為 MA5
+function kline(svg, b) {
+  const draw = () => {
+    const W = svg.clientWidth, H = svg.clientHeight;
+    if (!W) return;
+    let lo = Math.min(...b.map(x => x.low)), hi = Math.max(...b.map(x => x.high));
+    const pad = (hi - lo) * 0.08 || 1; lo -= pad; hi += pad;
+    const R = 56, B = 24, y = v => 8 + (hi - v) / (hi - lo) * (H - 8 - B);
+    const st = (W - R) / b.length, bw = Math.max(1, st * 0.62);
+    let g = "";
+    for (let k = 0; k < 5; k++) {
+      const v = lo + (hi - lo) * k / 4;
+      g += `<line x1="0" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${W - R + 6}" y="${y(v) + 4}" font-size="12" fill="var(--sub)">${fmt(v)}</text>`;
+    }
+    for (let k = 0; k < 6; k++) {
+      const i = Math.round(k * (b.length - 1) / 5);
+      g += `<text x="${Math.min(W - R - 40, i * st)}" y="${H - 6}" font-size="12" fill="var(--sub)">${b[i].date.slice(5)}</text>`;
+    }
+    b.forEach((x, i) => {
+      const cx = i * st + st / 2, col = x.close >= x.open ? "var(--up)" : "var(--down)";
+      g += `<line x1="${cx}" x2="${cx}" y1="${y(x.high)}" y2="${y(x.low)}" stroke="${col}"/>`;
+      g += `<rect x="${cx - bw / 2}" y="${y(Math.max(x.open, x.close))}" width="${bw}" height="${Math.max(1, Math.abs(y(x.open) - y(x.close)))}" fill="${col}"/>`;
+    });
+    const pts = b.map((x, i) => x.ma5 == null ? null : `${i * st + st / 2},${y(x.ma5)}`).filter(Boolean).join(" ");
+    g += `<polyline fill="none" stroke="var(--ma)" stroke-width="2" points="${pts}"/>`;
+    svg.innerHTML = g;
+  };
+  new ResizeObserver(draw).observe(svg);
+  draw();
+}
+
+$("f").addEventListener("submit", e => { e.preventDefault(); query(); });
+query();
+}
+</script>
+</body>
+</html>
