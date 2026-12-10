@@ -1,9 +1,11 @@
 # 第一階段：用 Maven 編譯出 jar 檔
 FROM maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /app
+COPY settings.xml .
 COPY pom.xml .
 COPY src ./src
-RUN mvn -q -B package -DskipTests
+# -s settings.xml：改用 Google 鏡像下載套件（官方站常回 429 Too Many Requests）
+RUN mvn -s settings.xml -B -ntp package -DskipTests
 
 # 第二階段：只放執行需要的 Java 環境與 jar 檔
 FROM eclipse-temurin:17-jre
