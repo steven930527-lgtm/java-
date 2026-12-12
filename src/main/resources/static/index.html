@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>智慧量化指標與投資建議預覽</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --accent: #2563eb;
+      --danger-bg: #fef2f2;
+      --danger-text: #b91c1c;
+      --ok-bg: #eff6ff;
+      --ok-text: #1d4ed8;
+      --warn-bg: #fffbeb;
+      --warn-text: #b45309;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1120px;
+      margin: 24px auto;
+      padding: 0 16px 40px;
+    }
+    h1 { font-size: 1.5rem; margin: 0 0 6px; }
+    .subtitle { color: var(--muted); font-size: 0.92rem; margin-bottom: 20px; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: var(--card);
+      padding: 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      margin-bottom: 18px;
+      align-items: end;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 0.8rem; color: var(--muted); }
+    input {
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.92rem;
+    }
+    button {
+      padding: 9px 16px;
+      border: none;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+    button:hover { opacity: 0.92; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .card h2 { font-size: 1.05rem; margin: 0 0 12px; }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .kpi {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .kpi .label { font-size: 0.78rem; color: var(--muted); }
+    .kpi .val { font-size: 1.15rem; font-weight: 700; margin-top: 2px; }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-text); }
+    .badge-ok { background: var(--ok-bg); color: var(--ok-text); }
+    .badge-danger { background: var(--danger-bg); color: var(--danger-text); }
+    .advice-box {
+      background: #f8fafc;
+      border-left: 4px solid var(--accent);
+      padding: 12px;
+      border-radius: 8px;
+      margin: 10px 0;
+    }
+    .meta { font-size: 0.8rem; color: var(--muted); }
+    .disclaimer {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .err {
+      color: var(--danger-text);
+      background: var(--danger-bg);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      margin-top: 8px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    th { color: var(--muted); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>股票統計指標與智慧投資建議預覽</h1>
+    <div class="subtitle">直接串接本機 Spring Boot API（<code>/api/analysis</code>、<code>/api/analysis/range</code>、<code>/api/advice</code>、<code>/api/analysis/alerts</code>）</div>
+
+    <div class="toolbar">
+      <div class="field">
+        <label for="stockInput">股票代號</label>
+        <input id="stockInput" value="2330" style="width: 110px;" />
+      </div>
+      <div class="field">
+        <label for="limitInput">近期筆數</label>
+        <input id="limitInput" type="number" value="20" min="5" max="200" style="width: 95px;" />
+      </div>
+      <div class="field">
+        <label for="startDateInput">區間起日</label>
+        <input id="startDateInput" type="date" value="2026-11-01" />
+      </div>
+      <div class="field">
+        <label for="endDateInput">區間迄日</label>
+        <input id="endDateInput" type="date" value="2026-12-11" />
+      </div>
+      <button onclick="loadAll()">查詢與更新</button>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>智慧投資建議與訊號</h2>
+        <div id="adviceContent">載入中...</div>
+      </div>
+
+      <div class="card">
+        <h2>指定區間分析</h2>
+        <div id="rangeContent">載入中...</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom: 18px;">
+      <h2>收盤價與 MA5 走勢圖</h2>
+      <canvas id="priceChart" height="95"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>全市場最新交易日 2σ 風險警示清單（<code>/api/analysis/alerts</code>）</h2>
+      <div id="alertsContent">載入中...</div>
+    </div>
+  </div>
+
+  <script>
+    let chartInstance = null;
+
+    async function loadAll() {
+      const stock = document.getElementById("stockInput").value.trim() || "2330";
+      const limit = document.getElementById("limitInput").value || 20;
+      const startDate = document.getElementById("startDateInput").value;
+      const endDate = document.getElementById("endDateInput").value;
+
+      await Promise.all([
+        loadAdvice(stock),
+        loadRange(stock, startDate, endDate),
+        loadSeries(stock, limit),
+        loadAlerts()
+      ]);
+    }
+
+    async function loadAdvice(stock) {
+      const el = document.getElementById("adviceContent");
+      try {
+        const res = await fetch(`/api/advice?stock=${encodeURIComponent(stock)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+
+        const badgeClass = data.riskAlert ? "badge-danger" : "badge-ok";
+        el.innerHTML = `
+          <div style="margin-bottom: 10px;">
+            <strong>${data.stockId}</strong>（${data.date}）
+            <span class="badge ${badgeClass}" style="margin-left: 8px;">訊號：${data.signal}</span>
+            <span class="badge badge-warn" style="margin-left: 6px;">來源：${data.adviceSource}</span>
+          </div>
+          <div class="kpis">
+            <div class="kpi"><div class="label">最新收盤價</div><div class="val">${data.close ?? "-"}</div></div>
+            <div class="kpi"><div class="label">MA5</div><div class="val">${data.ma5 ?? "-"}</div></div>
+            <div class="kpi"><div class="label">單日報酬率</div><div class="val">${data.dailyReturnPct ?? "-"}%</div></div>
+            <div class="kpi"><div class="label">2σ 風險門檻</div><div class="val">${data.twoSigmaPct ?? "-"}%（警示：${data.riskAlert}）</div></div>
+          </div>
+          <div class="advice-box">${data.adviceSummary}</div>
+          <div class="disclaimer">${data.disclaimer}</div>
+        `;
+      } catch (err) {
+        el.innerHTML = `<div class="err">建議載入失敗：${err.message}</div>`;
+      }
+    }
+
+    async function loadRange(stock, startDate, endDate) {
+      const el = document.getElementById("rangeContent");
+      try {
+        const url = `/api/analysis/range?stock=${encodeURIComponent(stock)}&startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+
+        el.innerHTML = `
+          <div class="meta" style="margin-bottom: 10px;">實際區間：${data.startDate} ～ ${data.endDate}（共 ${data.tradingDays} 個交易日）</div>
+          <div class="kpis">
+            <div class="kpi"><div class="label">區間報酬率</div><div class="val">${data.intervalReturnPct ?? "-"}%</div></div>
+            <div class="kpi"><div class="label">區間末日 MA5</div><div class="val">${data.latestMa5 ?? "-"}</div></div>
+            <div class="kpi"><div class="label">區間末日報酬率</div><div class="val">${data.latestDailyReturnPct ?? "-"}%</div></div>
+            <div class="kpi"><div class="label">區間末日 2σ 門檻</div><div class="val">${data.latestTwoSigmaPct ?? "-"}%</div></div>
+          </div>
+          <div class="meta">區間末日風險警示：<strong>${data.latestRiskAlert}</strong></div>
+        `;
+      } catch (err) {
+        el.innerHTML = `<div class="err">${err.message}</div>`;
+      }
+    }
+
+    async function loadSeries(stock, limit) {
+      try {
+        const res = await fetch(`/api/analysis?stock=${encodeURIComponent(stock)}&limit=${encodeURIComponent(limit)}`);
+        const rows = await res.json();
+        if (!res.ok) throw new Error(rows.message || `HTTP ${res.status}`);
+
+        const ordered = [...rows].reverse();
+        const labels = ordered.map(r => r.date);
+        const closes = ordered.map(r => r.close);
+        const ma5s = ordered.map(r => r.ma5);
+
+        const ctx = document.getElementById("priceChart").getContext("2d");
+        if (chartInstance) chartInstance.destroy();
+        chartInstance = new Chart(ctx, {
+          type: "line",
+          data: {
+            labels,
+            datasets: [
+              { label: `${stock} 收盤價`, data: closes, borderColor: "#2563eb", tension: 0.2 },
+              { label: `${stock} MA5`, data: ma5s, borderColor: "#f59e0b", borderDash: [5, 5], tension: 0.2 }
+            ]
+          },
+          options: {
+            responsive: true,
+            interaction: { mode: "index", intersect: false }
+          }
+        });
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function loadAlerts() {
+      const el = document.getElementById("alertsContent");
+      try {
+        const res = await fetch("/api/analysis/alerts");
+        const list = await res.json();
+        if (!res.ok) throw new Error(list.message || `HTTP ${res.status}`);
+
+        if (!Array.isArray(list) || list.length === 0) {
+          el.innerHTML = `<div class="meta">最新交易日目前沒有股票跌破 2σ 風險門檻。</div>`;
+          return;
+        }
+
+        const rowsHtml = list.map(item => `
+          <tr>
+            <td><strong>${item.stockId}</strong></td>
+            <td>${item.date}</td>
+            <td>${item.close}</td>
+            <td><span class="badge badge-danger">${item.dailyReturnPct}%</span></td>
+            <td>${item.twoSigmaPct}%</td>
+            <td>${item.riskAlert}</td>
+          </tr>
+        `).join("");
+
+        el.innerHTML = `
+          <table>
+            <thead>
+              <tr>
+                <th>股票代號</th>
+                <th>最新日期</th>
+                <th>收盤價</th>
+                <th>單日報酬率</th>
+                <th>2σ 門檻</th>
+                <th>風險警示</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        `;
+      } catch (err) {
+        el.innerHTML = `<div class="err">警示清單載入失敗：${err.message}</div>`;
+      }
+    }
+
+    loadAll();
+  </script>
+</body>
+</html>
